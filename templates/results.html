@@ -1,0 +1,316 @@
+{% extends "base.html" %}
+{% block title %}Picture Result — {{ app_name }}{% endblock %}
+
+{% block content %}
+{% set primary = analysis.results[0] if analysis.results else None %}
+{% set p_det = primary.details if primary else {} %}
+{% set deepfake_res = (analysis.results | selectattr('detection_type', 'equalto', 'deepfake') | list | first) %}
+
+{% set real_pct = p_det.overall_real_percent if p_det.overall_real_percent is defined else (p_det.real_percent if p_det.real_percent is defined else 50.0) %}
+{% set fake_pct = p_det.overall_fake_percent if p_det.overall_fake_percent is defined else (p_det.fake_percent if p_det.fake_percent is defined else 50.0) %}
+{% set verdict_cat = p_det.verdict_category or (primary.label if primary else 'Completed') %}
+{% set verdict_exp = p_det.verdict_explanation or p_det.plain_summary or 'Picture check finished.' %}
+{% set red_mark_path = p_det.red_mark_path %}
+{% set marked_regions = p_det.marked_regions or [] %}
+{% set any_flagged = (verdict_cat != 'Real Photo') and ('AI' in verdict_cat or 'Deepfake' in verdict_cat) %}
+
+<div class="container">
+  <!-- Top Header & Download PDF Button -->
+  <div class="section-header" style="margin-bottom:1.15rem;">
+    <div>
+      <div style="display:flex; align-items:center; gap:0.65rem; flex-wrap:wrap; margin-bottom:0.35rem;">
+        <span class="badge badge-neutral mono">Report #{{ analysis.analysis_id[:8] }}</span>
+        <span class="mono" style="color:var(--text-muted); font-size:0.8rem;">Checked on {{ analysis.created_at[:16].replace('T',' ') }} UTC</span>
+      </div>
+      <h1 class="page-title">{{ analysis.file_name }}</h1>
+    </div>
+    <div style="display:flex; gap:0.65rem; flex-wrap:wrap;">
+      <a href="{{ url_for('download_pdf_report', analysis_id=analysis.analysis_id) }}" class="btn btn-primary">
+        <i class="fa-solid fa-file-pdf"></i> Download PDF Report
+      </a>
+      <a href="{{ url_for('analyze_image_page') }}" class="btn btn-secondary">
+        <i class="fa-solid fa-plus"></i> Check Another Picture
+      </a>
+      <button type="button" class="btn btn-danger" onclick="deleteAnalysis('{{ analysis.analysis_id }}')" title="Delete this check">
+        <i class="fa-solid fa-trash"></i>
+      </button>
+    </div>
+  </div>
+
+  <!-- BIG CLEAR REAL vs FAKE VERDICT BANNER -->
+  <div class="verdict-hero {% if any_flagged %}is-flagged{% else %}is-real{% endif %}" style="flex-direction:column; align-items:stretch;">
+    <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:1rem;">
+      <div>
+        <div class="kpi-label">Final Result — What Our Checker Found</div>
+        <h2 style="margin:0.3rem 0 0.4rem; font-size:1.85rem; color:{% if any_flagged %}#f87171{% else %}#34d399{% endif %};">
+          <i class="fa-solid {% if any_flagged %}fa-triangle-exclamation{% else %}fa-circle-check{% endif %}"></i>
+          {{ verdict_cat }}
+        </h2>
+        <p style="margin:0; font-size:0.98rem; color:var(--text-primary); max-width:740px;">
+          {{ verdict_exp }}
+        </p>
+      </div>
+      <div style="display:flex; gap:0.85rem; flex-wrap:wrap;">
+        <div style="padding:0.75rem 1.15rem; border-radius:12px; background:rgba(16,185,129,0.14); border:1px solid rgba(16,185,129,0.4); text-align:center; min-width:120px;">
+          <div style="font-size:0.72rem; text-transform:uppercase; font-weight:700; color:#a7f3d0;">Real Score</div>
+          <div style="font-size:1.6rem; font-weight:800; color:#34d399;">{{ real_pct }}%</div>
+        </div>
+        <div style="padding:0.75rem 1.15rem; border-radius:12px; background:rgba(239,68,68,0.14); border:1px solid rgba(239,68,68,0.4); text-align:center; min-width:120px;">
+          <div style="font-size:0.72rem; text-transform:uppercase; font-weight:700; color:#fecaca;">Fake Score</div>
+          <div style="font-size:1.6rem; font-weight:800; color:#f87171;">{{ fake_pct }}%</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Real % vs Fake % Split Bar -->
+    <div class="split-meter-wrap">
+      <div class="split-meter-labels">
+        <span style="color:#34d399;"><i class="fa-solid fa-check"></i> {{ real_pct }}% Real</span>
+        <span style="color:#f87171;">{{ fake_pct }}% Fake / Altered <i class="fa-solid fa-xmark"></i></span>
+      </div>
+      <div class="split-meter-bar">
+        <div class="split-real-fill" style="width:{{ real_pct }}%;"></div>
+        <div class="split-fake-fill" style="width:{{ fake_pct }}%;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Simple Probabilistic Reminder -->
+  <div class="disclaimer-banner" style="margin-bottom:1.4rem;">
+    <i class="fa-solid fa-circle-info" style="font-size:1.05rem; margin-top:2px;"></i>
+    <div>
+      <strong>Helpful Note:</strong> These percentages are estimates based on visual and file patterns. They help you judge a picture, but they are not 100% legal proof.
+    </div>
+  </div>
+
+  {% if analysis.forensics and analysis.forensics.compression_indicators.heavy_compression_warning %}
+  <div class="alert alert-warning">
+    <i class="fa-solid fa-compress" style="font-size:1.1rem; margin-top:2px;"></i>
+    <div>
+      <strong>Heavy Compression Notice:</strong> This image looks heavily compressed (for example, saved or shared through WhatsApp or social media). Heavy compression can blur tiny details and make results slightly less certain.
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Main Visual Proof + Breakdown Grid -->
+  <div class="grid grid-asymmetric" style="margin-bottom:1.5rem;">
+    <!-- Left: Red-Marked Changed Areas Viewer -->
+    <div class="card">
+      <h2 class="card-title"><i class="fa-solid fa-highlighter" style="color:#f87171;"></i> Where Was This Picture Changed? (Marked in Red)</h2>
+      <div class="heatmap-stage">
+        <img src="{{ url_for('serve_protected_media', analysis_id=analysis.analysis_id, rel_path=analysis.storage_path) }}" alt="Uploaded Picture">
+        {% set default_overlay = red_mark_path or (primary.heatmap_path if primary else None) %}
+        {% if default_overlay %}
+        <img
+          id="overlay-layer-img"
+          class="heatmap-overlay-img"
+          src="{{ url_for('serve_protected_media', analysis_id=analysis.analysis_id, rel_path=default_overlay) }}"
+          data-redmark-src="{% if red_mark_path %}{{ url_for('serve_protected_media', analysis_id=analysis.analysis_id, rel_path=red_mark_path) }}{% endif %}"
+          data-gradcam-src="{% if primary and primary.heatmap_path %}{{ url_for('serve_protected_media', analysis_id=analysis.analysis_id, rel_path=primary.heatmap_path) }}{% endif %}"
+          data-ela-src="{% if analysis.forensics and analysis.forensics.ela_path %}{{ url_for('serve_protected_media', analysis_id=analysis.analysis_id, rel_path=analysis.forensics.ela_path) }}{% endif %}"
+          style="opacity:1;"
+          alt="Changed Areas Marked in Red"
+        >
+        {% endif %}
+      </div>
+
+      <div class="viewer-controls">
+        <div style="display:flex; gap:0.45rem; flex-wrap:wrap;">
+          {% if red_mark_path %}
+          <button type="button" class="btn btn-primary btn-sm" data-overlay-mode="redmark"><i class="fa-solid fa-highlighter"></i> Red Marks</button>
+          {% endif %}
+          <button type="button" class="btn btn-secondary btn-sm" data-overlay-mode="original">Original Photo</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-overlay-mode="gradcam"><i class="fa-solid fa-fire"></i> Heat Map</button>
+          {% if analysis.forensics and analysis.forensics.ela_path %}
+          <button type="button" class="btn btn-secondary btn-sm" data-overlay-mode="ela"><i class="fa-solid fa-layer-group"></i> Edit Map (ELA)</button>
+          {% endif %}
+        </div>
+        <div style="display:flex; align-items:center; gap:0.55rem; font-size:0.82rem; color:var(--text-secondary);">
+          <label for="overlay-opacity-slider">Strength:</label>
+          <input type="range" id="overlay-opacity-slider" min="0" max="100" value="100">
+          <span id="overlay-opacity-val" class="mono">100%</span>
+        </div>
+      </div>
+
+      <p id="viewer-caption" style="font-size:0.83rem; color:var(--text-secondary); margin:0.75rem 0 0;">
+        {% if any_flagged %}
+          Red boxes and red shading point to the exact parts of this picture that look changed, edited, or computer-generated.
+        {% else %}
+          This photo looks natural and authentic — no major altered regions were marked in red.
+        {% endif %}
+      </p>
+
+      {% if marked_regions %}
+      <div style="margin-top:1rem; padding:0.95rem; border-radius:10px; background:rgba(239,68,68,0.08); border:1px solid rgba(239,68,68,0.3);">
+        <div style="font-weight:700; color:#fca5a5; font-size:0.88rem; margin-bottom:0.5rem;">
+          <i class="fa-solid fa-location-crosshairs"></i> Exact Changed / Suspicious Spots Found:
+        </div>
+        <ul style="margin:0; padding-left:1.2rem; font-size:0.85rem; color:var(--text-primary);">
+          {% for mr in marked_regions %}
+          <li style="margin-bottom:0.3rem;">
+            <strong>{{ mr.region }}</strong> — {{ mr.type }} <span class="badge badge-danger" style="margin-left:0.35rem;">{{ mr.score_percent }}% signal</span>
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- Right: Plain-English Breakdown Cards -->
+    <div class="grid" style="gap:1.25rem; align-content:start;">
+      {% for res in analysis.results %}
+      {% set rd = res.details or {} %}
+      {% set r_fake = rd.fake_percent if rd.fake_percent is defined else (res.confidence * 100 if ('Likely AI' in res.label or 'Likely Deepfake' in res.label) else (100 - res.confidence * 100)) %}
+      {% set r_real = rd.real_percent if rd.real_percent is defined else (100 - r_fake) %}
+      {% set res_flagged = 'Likely AI' in res.label or 'Likely Deepfake' in res.label %}
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem;">
+          <h3 class="card-title" style="margin:0;">
+            <i class="fa-solid {% if res.detection_type == 'ai_generated' %}fa-wand-magic-sparkles{% else %}fa-user-check{% endif %}"></i>
+            {% if res.detection_type == 'ai_generated' %}AI-Made Image Check{% else %}Face Deepfake Check{% endif %}
+          </h3>
+          <span class="badge {% if res_flagged %}badge-danger{% else %}badge-success{% endif %}">{{ res.label }}</span>
+        </div>
+
+        <p style="font-size:0.86rem; color:var(--text-secondary); margin:0 0 0.85rem;">
+          {{ rd.plain_summary or '' }}
+        </p>
+
+        <div style="display:flex; justify-content:space-between; font-size:0.82rem; font-weight:700; margin-bottom:0.3rem;">
+          <span style="color:#34d399;">Real: {{ "%.1f"|format(r_real) }}%</span>
+          <span style="color:#f87171;">Fake: {{ "%.1f"|format(r_fake) }}%</span>
+        </div>
+        <div class="split-meter-bar" style="height:10px; margin-bottom:0.85rem;">
+          <div class="split-real-fill" style="width:{{ r_real }}%;"></div>
+          <div class="split-fake-fill" style="width:{{ r_fake }}%;"></div>
+        </div>
+
+        {% if rd.sub_signals %}
+          <div style="border-top:1px solid var(--border-subtle); padding-top:0.75rem;">
+            <div class="kpi-label" style="margin-bottom:0.5rem;">Why Did It Give This Score?</div>
+            {% for sk, sv in rd.sub_signals.items() %}
+            <div style="margin-bottom:0.5rem;">
+              <div style="display:flex; justify-content:space-between; font-size:0.79rem; color:var(--text-secondary); margin-bottom:0.2rem;">
+                <span>{{ sk.replace('_', ' ')|title }}</span>
+                <span class="mono">{{ "%.0f"|format(sv * 100) }}%</span>
+              </div>
+              <div class="progress-bar-track" style="height:6px;">
+                <div class="progress-bar-fill {% if sv >= 0.6 %}danger{% else %}success{% endif %}" style="width:{{ (sv * 100)|round(1) }}%;"></div>
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      </div>
+      {% endfor %}
+
+      {% if not deepfake_res %}
+      <div class="card">
+        <h3 class="card-title"><i class="fa-solid fa-user-check"></i> Face Deepfake Check</h3>
+        <p style="font-size:0.86rem; color:var(--text-secondary); margin:0;">
+          No human face was found in this picture, so only the full-image Real vs AI-Made check was run.
+        </p>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Detected Faces Deepfake Breakdown (if any face found) -->
+  {% if deepfake_res and deepfake_res.details.faces %}
+  <div class="card" style="margin-bottom:1.5rem;">
+    <h2 class="card-title"><i class="fa-solid fa-users"></i> Checked Faces &amp; Changed Parts ({{ deepfake_res.details.faces|length }})</h2>
+    <div class="grid grid-3">
+      {% for f in deepfake_res.details.faces %}
+      {% set f_fake = 'Deepfake' in f.label %}
+      <div style="padding:1rem; border-radius:12px; background:rgba(15,23,42,0.75); border:1px solid {% if f_fake %}rgba(239,68,68,0.45){% else %}var(--border-subtle){% endif %};">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.55rem;">
+          <strong>Face #{{ f.face_index }}</strong>
+          <span class="badge {% if f_fake %}badge-danger{% else %}badge-success{% endif %}">{{ f.fake_percent }}% Fake / {{ f.real_percent }}% Real</span>
+        </div>
+        {% if f.changed_parts %}
+        <div style="font-size:0.79rem; color:#fca5a5; margin-bottom:0.6rem;">
+          <i class="fa-solid fa-crosshairs"></i> Focus area: {{ f.changed_parts | join(', ') }}
+        </div>
+        {% endif %}
+        <div class="grid grid-2" style="gap:0.5rem;">
+          <div>
+            <img src="{{ url_for('serve_protected_media', analysis_id=analysis.analysis_id, rel_path=f.crop_path) }}" style="width:100%; border-radius:8px;" alt="Detected face">
+            <div style="text-align:center; font-size:0.72rem; color:var(--text-muted); margin-top:0.25rem;">Cropped Face</div>
+          </div>
+          <div>
+            <img src="{{ url_for('serve_protected_media', analysis_id=analysis.analysis_id, rel_path=f.heatmap_path) }}" style="width:100%; border-radius:8px;" alt="Face heat map">
+            <div style="text-align:center; font-size:0.72rem; color:var(--text-muted); margin-top:0.25rem;">Changed Areas</div>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Bottom Grid: Camera/File Details & Safety Risk Warnings -->
+  <div class="grid grid-2">
+    {% if analysis.forensics %}
+    {% set f = analysis.forensics %}
+    <div class="card">
+      <h2 class="card-title"><i class="fa-solid fa-camera"></i> Picture &amp; Camera Details</h2>
+      <div class="table-wrap">
+        <table class="data-table">
+          <tbody>
+            <tr><th style="width:42%;">Image Type</th><td class="mono">{{ f.file_type }} ({{ f.mime_type }})</td></tr>
+            <tr><th>Dimensions</th><td class="mono">{{ f.resolution }} pixels</td></tr>
+            <tr><th>File Size</th><td class="mono">{{ "%.1f"|format(analysis.file_size / 1024) }} KB</td></tr>
+            <tr><th>File Fingerprint (SHA-256)</th><td class="mono"><span class="truncate-hash" title="{{ f.sha256_hash }}">{{ f.sha256_hash }}</span></td></tr>
+            <tr><th>Camera Info (EXIF)</th><td>{% if f.exif_metadata.has_exif %}<span class="badge badge-success">Found</span> {{ f.exif_metadata.camera_make or '' }} {{ f.exif_metadata.camera_model or '' }}{% else %}<span class="badge badge-warning">Missing</span>{% endif %}</td></tr>
+            <tr><th>AI Software Name in File</th><td>{% if f.exif_metadata.ai_signature_found %}<span class="badge badge-danger">{{ f.exif_metadata.ai_signature_matches | join(', ') }}</span>{% else %}None found{% endif %}</td></tr>
+            <tr><th>Compression Level</th><td>{{ f.compression_indicators.compression_level or 'Normal' }}</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="alert alert-warning" style="margin-top:1rem; margin-bottom:0; font-size:0.8rem;">
+        <i class="fa-solid fa-triangle-exclamation"></i>
+        <div><strong>Remember:</strong> Missing camera info does not prove a photo is fake — apps like WhatsApp, Facebook, and Instagram automatically remove camera info when photos are shared.</div>
+      </div>
+    </div>
+    {% endif %}
+
+    {% if risk_profile %}
+    <div class="card">
+      <h2 class="card-title"><i class="fa-solid fa-shield-halved"></i> Safety &amp; Misuse Warnings</h2>
+      <div style="margin-bottom:0.9rem; display:flex; align-items:center; justify-content:space-between;">
+        <span style="color:var(--text-secondary); font-size:0.9rem;">Overall Risk Level:</span>
+        <span class="badge badge-{{ risk_profile.badge_color }}" style="font-size:0.88rem; padding:0.32rem 0.85rem;">
+          {{ risk_profile.risk_level }} ({{ risk_profile.risk_score }}/100)
+        </span>
+      </div>
+      <div class="grid" style="gap:0.75rem; margin-bottom:1.1rem;">
+        {% for cat in risk_profile.categories %}
+        <div style="padding:0.8rem; border-radius:10px; background:rgba(30,41,59,0.5); border:1px solid var(--border-subtle);">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.3rem;">
+            <strong>{{ cat.name }}</strong>
+            <span class="badge {% if cat.severity == 'High' %}badge-danger{% elif cat.severity == 'Elevated' %}badge-warning{% elif cat.severity == 'Moderate' %}badge-info{% else %}badge-success{% endif %}">
+              {{ cat.severity }}
+            </span>
+          </div>
+          <p style="margin:0; font-size:0.82rem; color:var(--text-secondary);">{{ cat.description }}</p>
+        </div>
+        {% endfor %}
+      </div>
+
+      <h3 style="font-size:0.9rem; margin:0 0 0.5rem; color:var(--cyan-bright);">
+        <i class="fa-solid fa-list-check"></i> What You Should Do Next
+      </h3>
+      <ul style="margin:0; padding-left:1.2rem; font-size:0.83rem; color:var(--text-secondary);">
+        {% for rec in risk_profile.recommendations %}
+        <li style="margin-bottom:0.35rem;">{{ rec }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/results.js') }}"></script>
+{% endblock %}

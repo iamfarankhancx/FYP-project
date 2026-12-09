@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Past Checks — {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="container">
+  <div class="section-header">
+    <div>
+      <h1 class="page-title">Your Past Picture Checks</h1>
+      <p class="page-subtitle">Search your old results, open the red-marked view again, download a PDF report, or delete a check.</p>
+    </div>
+    <div style="display:flex; gap:0.65rem;">
+      <a href="{{ url_for('analyze_image_page') }}" class="btn btn-primary btn-sm"><i class="fa-solid fa-image"></i> Check New Picture</a>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:1.5rem; padding:1rem 1.25rem;">
+    <form method="GET" action="{{ url_for('history_page') }}" style="display:flex; gap:0.75rem; flex-wrap:wrap; align-items:center;">
+      <input class="form-control" type="text" name="q" value="{{ search_q }}" placeholder="Search by picture name or report ID..." style="flex:1; min-width:220px;">
+      <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-magnifying-glass"></i> Search</button>
+      {% if search_q or media_filter %}
+        <a href="{{ url_for('history_page') }}" class="btn btn-secondary btn-sm">Clear</a>
+      {% endif %}
+    </form>
+  </div>
+
+  <div class="card">
+    {% if analyses %}
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Report #</th>
+            <th>Picture Name</th>
+            <th>Result</th>
+            <th>Confidence</th>
+            <th>Speed</th>
+            <th>Date (UTC)</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in analyses %}
+          {% set flagged = item.primary_label and ('Likely AI' in item.primary_label or 'Likely Deepfake' in item.primary_label) %}
+          <tr>
+            <td class="mono" style="color:var(--text-muted);">{{ item.analysis_id[:8] }}</td>
+            <td><strong>{{ item.file_name }}</strong></td>
+            <td>
+              <span class="badge {% if flagged %}badge-danger{% else %}badge-success{% endif %}">
+                {{ item.primary_label or item.status }}
+              </span>
+            </td>
+            <td class="mono">{{ "%.1f"|format((item.max_confidence or 0) * 100) }}%</td>
+            <td class="mono">{{ item.inference_ms }} ms</td>
+            <td class="mono" style="font-size:0.78rem; color:var(--text-muted);">{{ item.created_at[:16].replace('T',' ') }}</td>
+            <td style="white-space:nowrap;">
+              <a href="{{ url_for('results_page', analysis_id=item.analysis_id) }}" class="btn btn-outline btn-sm" title="View Result">
+                <i class="fa-solid fa-eye"></i>
+              </a>
+              <a href="{{ url_for('download_pdf_report', analysis_id=item.analysis_id) }}" class="btn btn-secondary btn-sm" title="Download PDF">
+                <i class="fa-solid fa-file-pdf"></i>
+              </a>
+              <button type="button" class="btn btn-danger btn-sm" title="Delete" onclick="deleteAnalysis('{{ item.analysis_id }}', this.closest('tr'))">
+                <i class="fa-solid fa-trash"></i>
+              </button>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div style="text-align:center; padding:3rem 1rem; color:var(--text-secondary);">
+      <i class="fa-regular fa-folder-open" style="font-size:2.4rem; color:var(--text-muted); margin-bottom:0.75rem;"></i>
+      <p style="margin:0;">No saved checks found yet.</p>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

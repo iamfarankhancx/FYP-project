@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{% block title %}My Dashboard — {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="container">
+  <div class="section-header">
+    <div>
+      <h1 class="page-title">Welcome, {{ current_user.full_name }}</h1>
+      <p class="page-subtitle">Here is a quick summary of the pictures you have checked so far.</p>
+    </div>
+    <div style="display:flex; gap:0.75rem; flex-wrap:wrap;">
+      <a href="{{ url_for('analyze_image_page') }}" class="btn btn-primary">
+        <i class="fa-solid fa-image"></i> Check a New Picture
+      </a>
+      <button type="button" class="btn btn-secondary" onclick="openVideoLockedModal(event)">
+        <i class="fa-solid fa-lock"></i> Check Video (Coming Soon)
+      </button>
+    </div>
+  </div>
+
+  <div class="grid grid-4" style="margin-bottom:1.75rem;">
+    <div class="card kpi-card">
+      <div class="kpi-label">Total Pictures Checked</div>
+      <div class="kpi-value">{{ stats.total_analyses }}</div>
+      <div class="kpi-meta">All uploads in your account</div>
+    </div>
+    <div class="card kpi-card">
+      <div class="kpi-label">Found Fake / Edited</div>
+      <div class="kpi-value" style="color:#f87171;">{{ stats.flagged_count }}</div>
+      <div class="kpi-meta">Computer-made or deepfake</div>
+    </div>
+    <div class="card kpi-card">
+      <div class="kpi-label">Looked Real</div>
+      <div class="kpi-value" style="color:var(--emerald);">{{ stats.likely_real_count }}</div>
+      <div class="kpi-meta">No strong editing signs</div>
+    </div>
+    <div class="card kpi-card">
+      <div class="kpi-label">PDF Reports Downloaded</div>
+      <div class="kpi-value" style="color:var(--cyan-bright);">{{ stats.total_reports }}</div>
+      <div class="kpi-meta">Average speed: {{ stats.avg_inference_ms }} ms</div>
+    </div>
+  </div>
+
+  <div class="grid grid-asymmetric">
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+        <h2 class="card-title" style="margin:0;"><i class="fa-solid fa-clock-rotate-left"></i> Your Recent Checks</h2>
+        <a href="{{ url_for('history_page') }}" class="btn btn-secondary btn-sm">See All Past Checks</a>
+      </div>
+
+      {% if recent_analyses %}
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Picture Name</th>
+              <th>Result</th>
+              <th>Confidence</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in recent_analyses %}
+            {% set flagged = item.primary_label and ('Likely AI' in item.primary_label or 'Likely Deepfake' in item.primary_label) %}
+            <tr>
+              <td>
+                <strong>{{ item.file_name }}</strong>
+                <div class="mono" style="font-size:0.72rem; color:var(--text-muted);">{{ item.created_at[:16].replace('T',' ') }} UTC</div>
+              </td>
+              <td>
+                <span class="badge {% if flagged %}badge-danger{% else %}badge-success{% endif %}">
+                  {{ item.primary_label or item.status }}
+                </span>
+              </td>
+              <td class="mono">{{ "%.1f"|format((item.max_confidence or 0) * 100) }}%</td>
+              <td>
+                <a href="{{ url_for('results_page', analysis_id=item.analysis_id) }}" class="btn btn-outline btn-sm">Open Result</a>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div style="text-align:center; padding:2.5rem 1rem; color:var(--text-secondary);">
+        <i class="fa-regular fa-image" style="font-size:2.4rem; color:var(--cyan-bright); margin-bottom:0.8rem;"></i>
+        <p style="margin:0 0 1rem;">You have not checked any pictures yet. Upload a photo to see if it is real or fake.</p>
+        <a href="{{ url_for('analyze_image_page') }}" class="btn btn-primary btn-sm">Check Your First Picture</a>
+      </div>
+      {% endif %}
+    </div>
+
+    <div class="grid" style="gap:1.25rem; align-content:start;">
+      <div class="card">
+        <h2 class="card-title"><i class="fa-solid fa-chart-pie"></i> Real vs Fake Summary</h2>
+        <div style="max-width:240px; margin:0 auto;">
+          <canvas id="userDistChart"></canvas>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title"><i class="fa-solid fa-compass"></i> Quick Shortcuts</h2>
+        <div class="grid" style="gap:0.75rem;">
+          <a href="{{ url_for('analyze_image_page') }}" class="pipeline-mini-item" style="color:#fff;">
+            <span><i class="fa-solid fa-image" style="color:var(--cyan-bright); margin-right:0.55rem;"></i> Upload &amp; Check a Photo</span>
+            <i class="fa-solid fa-arrow-right"></i>
+          </a>
+          <a href="#" class="pipeline-mini-item" style="color:#fde68a;" onclick="openVideoLockedModal(event)">
+            <span><i class="fa-solid fa-lock" style="color:#fbbf24; margin-right:0.55rem;"></i> Video Check (Coming Soon)</span>
+            <i class="fa-solid fa-lock"></i>
+          </a>
+          <a href="{{ url_for('download_website_guide') }}" class="pipeline-mini-item" style="color:#fff;">
+            <span><i class="fa-solid fa-book" style="color:var(--emerald); margin-right:0.55rem;"></i> Download Website Guide (PDF)</span>
+            <i class="fa-solid fa-download"></i>
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const canvas = document.getElementById('userDistChart');
+  if (!canvas || typeof Chart === 'undefined') return;
+  const realCnt = {{ stats.likely_real_count }};
+  const fakeCnt = {{ stats.flagged_count }};
+  new Chart(canvas, {
+    type: 'doughnut',
+    data: {
+      labels: ['Looked Real', 'Fake / Edited'],
+      datasets: [{
+        data: (realCnt + fakeCnt) > 0 ? [realCnt, fakeCnt] : [1, 0],
+        backgroundColor: ['rgba(16,185,129,0.78)', 'rgba(239,68,68,0.78)'],
+        borderColor: ['#10b981', '#ef4444'],
+        borderWidth: 1
+      }]
+    },
+    options: {
+      plugins: { legend: { position: 'bottom', labels: { color: '#cbd5e1' } } }
+    }
+  });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% block title %}Check an Image — {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="container">
+  <div class="section-header">
+    <div>
+      <h1 class="page-title">Check a Picture</h1>
+      <p class="page-subtitle">Upload any photo to see what percent looks real or fake, check for swapped faces, and see edited areas marked in red.</p>
+    </div>
+    <button type="button" class="btn btn-secondary" onclick="openVideoLockedModal(event)">
+      <i class="fa-solid fa-lock"></i> Check Video (Coming Soon)
+    </button>
+  </div>
+
+  <div class="grid grid-asymmetric">
+    <div class="card">
+      <div id="upload-error" class="alert alert-danger" style="display:none;"></div>
+
+      <form id="analysis-upload-form" data-endpoint="{{ url_for('api_analyze_image') }}" data-media-type="image">
+        <input type="file" id="file-input" name="file" accept=".jpg,.jpeg,.png,.webp,.bmp,.tiff" hidden>
+
+        <div id="dropzone" class="dropzone">
+          <div class="dropzone-icon"><i class="fa-solid fa-cloud-arrow-up"></i></div>
+          <h3 style="margin:0 0 0.4rem;">Drop a photo here or click to choose from your device</h3>
+          <p style="margin:0; color:var(--text-secondary); font-size:0.88rem;">
+            Allowed image types: {{ allowed_exts | join(', ') }} &nbsp;•&nbsp; Maximum size: {{ max_size_mb }} MB
+          </p>
+          <p style="margin:0.5rem 0 0; color:var(--text-muted); font-size:0.78rem;">
+            <i class="fa-solid fa-shield-halved"></i> Every upload is checked to make sure it is a real, safe picture file.
+          </p>
+        </div>
+
+        <div id="preview-box" class="preview-box">
+          <div id="preview-media"></div>
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
+            <span id="file-meta-text" class="mono" style="color:var(--cyan-bright);"></span>
+            <span class="badge badge-info">Ready to Check</span>
+          </div>
+        </div>
+
+        <div style="margin-top:1.35rem; display:flex; gap:0.85rem; align-items:center; flex-wrap:wrap;">
+          <button type="submit" id="analyze-submit-btn" class="btn btn-primary btn-lg" disabled>
+            <i class="fa-solid fa-magnifying-glass"></i> Start Checking Picture
+          </button>
+          <span style="font-size:0.8rem; color:var(--text-muted);">
+            <i class="fa-solid fa-lock"></i> Private to your account
+          </span>
+        </div>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2 class="card-title"><i class="fa-solid fa-list-ol"></i> What Happens When You Click Check</h2>
+      <p style="font-size:0.85rem; color:var(--text-secondary); margin-top:0;">
+        Your picture goes through six quick checks automatically:
+      </p>
+      <div class="pipeline-steps">
+        <div class="pipeline-step">
+          <span class="step-dot">1</span>
+          <div>
+            <strong>Safe File Verification</strong>
+            <div style="font-size:0.78rem; color:var(--text-muted);">Confirms the file is a valid photo and not a renamed fake file</div>
+          </div>
+        </div>
+        <div class="pipeline-step">
+          <span class="step-dot">2</span>
+          <div>
+            <strong>Camera &amp; Compression Check</strong>
+            <div style="font-size:0.78rem; color:var(--text-muted);">Reads camera details (EXIF) and checks for heavy saving or re-editing</div>
+          </div>
+        </div>
+        <div class="pipeline-step">
+          <span class="step-dot">3</span>
+          <div>
+            <strong>Real vs Computer-Made Check</strong>
+            <div style="font-size:0.78rem; color:var(--text-muted);">Measures what percent looks Real and what percent looks AI-generated</div>
+          </div>
+        </div>
+        <div class="pipeline-step">
+          <span class="step-dot">4</span>
+          <div>
+            <strong>Face Deepfake Check</strong>
+            <div style="font-size:0.78rem; color:var(--text-muted);">Finds any faces and checks if a face was digitally swapped or edited</div>
+          </div>
+        </div>
+        <div class="pipeline-step">
+          <span class="step-dot">5</span>
+          <div>
+            <strong>Red Mark &amp; Heat Map Creation</strong>
+            <div style="font-size:0.78rem; color:var(--text-muted);">Draws red boxes around suspicious or changed areas on your picture</div>
+          </div>
+        </div>
+        <div class="pipeline-step">
+          <span class="step-dot">6</span>
+          <div>
+            <strong>Safety Tips &amp; Printable PDF</strong>
+            <div style="font-size:0.78rem; color:var(--text-muted);">Prepares plain safety advice and a 1-click PDF report you can save</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/analyze.js') }}"></script>
+{% endblock %}

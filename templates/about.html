@@ -1,0 +1,222 @@
+{% extends "base.html" %}
+{% block title %}How It Works & Accuracy Results — {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="container">
+  <div class="section-header">
+    <div>
+      <h1 class="page-title">How This System Works &amp; Test Results</h1>
+      <p class="page-subtitle">A plain-English overview of how our university project checks pictures, detects deepfake faces, and measures model accuracy.</p>
+    </div>
+    <div style="display:flex; gap:0.65rem; flex-wrap:wrap;">
+      <a href="{{ url_for('download_website_guide') }}" class="btn btn-outline">
+        <i class="fa-solid fa-book"></i> Download Full Website Guide (PDF)
+      </a>
+      <a href="{{ url_for('analyze_image_page') if current_user else url_for('login') }}" class="btn btn-primary">
+        <i class="fa-solid fa-image"></i> Try Checking a Photo
+      </a>
+    </div>
+  </div>
+
+  <!-- Simple 3-Step Explanation for Beginners -->
+  <div class="grid grid-3" style="margin-bottom:1.5rem;">
+    <div class="card">
+      <h3 class="card-title"><i class="fa-solid fa-1"></i> Reads Pixels &amp; Camera Info</h3>
+      <p style="font-size:0.88rem; color:var(--text-secondary); margin:0;">
+        When you upload a picture, we check its real file signature, read camera EXIF details, and scan tiny pixel patterns that are usually invisible to the human eye.
+      </p>
+    </div>
+    <div class="card">
+      <h3 class="card-title"><i class="fa-solid fa-2"></i> Checks Image &amp; Any Faces</h3>
+      <p style="font-size:0.88rem; color:var(--text-secondary); margin:0;">
+        Our EfficientNet-B0 model checks whether the whole picture looks computer-made. If a human face is found, it crops the face and runs a separate face-swap check.
+      </p>
+    </div>
+    <div class="card">
+      <h3 class="card-title"><i class="fa-solid fa-3"></i> Marks Changes in Red</h3>
+      <p style="font-size:0.88rem; color:var(--text-secondary); margin:0;">
+        You get clear Real % vs Fake % scores, red boxes showing where edits were found, a Grad-CAM heat map, safety tips, and a printable PDF report.
+      </p>
+    </div>
+  </div>
+
+  <!-- Active Detection Models -->
+  <div class="card" style="margin-bottom:1.5rem;">
+    <h2 class="card-title"><i class="fa-solid fa-microchip"></i> Active Detection Models</h2>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Checker Part</th>
+            <th>Model Name</th>
+            <th>Version</th>
+            <th>How It Works</th>
+            <th>Runs On</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for m in models_info %}
+          <tr>
+            <td><strong>{{ m.module }}</strong></td>
+            <td class="mono" style="color:var(--cyan-bright);">{{ m.model_name }}</td>
+            <td><span class="badge badge-info">{{ m.version }}</span></td>
+            <td style="color:var(--text-secondary);">{{ m.backbone }}</td>
+            <td><span class="badge badge-neutral">{{ m.device }}</span></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  {% if eval_data and eval_data.models %}
+  <!-- Model Evaluation Metrics -->
+  <div class="grid grid-2" style="margin-bottom:1.5rem;">
+    <div class="card">
+      <h2 class="card-title"><i class="fa-solid fa-chart-column"></i> Test Accuracy Results</h2>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Model Tested</th>
+              <th>Accuracy</th>
+              <th>Precision</th>
+              <th>Recall</th>
+              <th>F1</th>
+              <th>ROC-AUC</th>
+              <th>Speed</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for m in eval_data.models %}
+            <tr>
+              <td><strong>{{ m.name }}</strong></td>
+              <td class="mono" style="color:var(--emerald);">{{ "%.2f"|format(m.accuracy * 100) }}%</td>
+              <td class="mono">{{ "%.2f"|format(m.precision * 100) }}%</td>
+              <td class="mono">{{ "%.2f"|format(m.recall * 100) }}%</td>
+              <td class="mono">{{ "%.2f"|format(m.f1_score * 100) }}%</td>
+              <td class="mono" style="color:var(--cyan-bright);">{{ "%.4f"|format(m.roc_auc) }}</td>
+              <td class="mono">{{ m.latency_ms }} ms</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <p style="font-size:0.78rem; color:var(--text-muted); margin-top:0.85rem;">
+        Test protocol: {{ eval_data.dataset_protocol }}. These results come from controlled academic tests and are not a guarantee on every unseen tool.
+      </p>
+    </div>
+
+    <div class="card">
+      <h2 class="card-title"><i class="fa-solid fa-table-cells"></i> Confusion Matrix — {{ eval_data.models[0].name }}</h2>
+      {% set cm = eval_data.models[0].confusion_matrix %}
+      <div class="cm-grid" style="margin-top:1rem;">
+        <div></div>
+        <div class="kpi-label">Guessed Real</div>
+        <div class="kpi-label">Guessed Fake</div>
+
+        <div class="kpi-label" style="text-align:right; padding-right:0.5rem;">Actually Real</div>
+        <div class="cm-cell cm-tp">
+          <div style="font-size:1.5rem;">{{ cm[0][0] }}</div>
+          <div style="font-size:0.72rem; opacity:0.85;">Correct Real (TN)</div>
+        </div>
+        <div class="cm-cell cm-fp">
+          <div style="font-size:1.5rem;">{{ cm[0][1] }}</div>
+          <div style="font-size:0.72rem; opacity:0.85;">False Alarm (FP)</div>
+        </div>
+
+        <div class="kpi-label" style="text-align:right; padding-right:0.5rem;">Actually Fake</div>
+        <div class="cm-cell cm-fp">
+          <div style="font-size:1.5rem;">{{ cm[1][0] }}</div>
+          <div style="font-size:0.72rem; opacity:0.85;">Missed Fake (FN)</div>
+        </div>
+        <div class="cm-cell cm-tp">
+          <div style="font-size:1.5rem;">{{ cm[1][1] }}</div>
+          <div style="font-size:0.72rem; opacity:0.85;">Correct Fake (TP)</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Robustness Charts -->
+  <div class="grid grid-2">
+    <div class="card">
+      <h2 class="card-title"><i class="fa-solid fa-compress"></i> Accuracy After Photo Compression (JPEG)</h2>
+      <canvas id="compressionChart" height="175"></canvas>
+    </div>
+    <div class="card">
+      <h2 class="card-title"><i class="fa-solid fa-bolt"></i> Accuracy Under Small Pixel Attacks (FGSM)</h2>
+      <canvas id="fgsmChart" height="175"></canvas>
+    </div>
+  </div>
+  <script id="eval-json" type="application/json">{{ eval_data | tojson }}</script>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const el = document.getElementById('eval-json');
+  if (!el || typeof Chart === 'undefined') return;
+  const data = JSON.parse(el.textContent || '{}');
+
+  if (data.compression_robustness && document.getElementById('compressionChart')) {
+    const cr = data.compression_robustness;
+    new Chart(document.getElementById('compressionChart'), {
+      type: 'line',
+      data: {
+        labels: cr.map(x => x.condition),
+        datasets: [
+          {
+            label: 'EfficientNet-B0 Hybrid (%)',
+            data: cr.map(x => +(x.hybrid_acc * 100).toFixed(1)),
+            borderColor: '#06b6d4',
+            backgroundColor: 'rgba(6,182,212,0.18)',
+            tension: 0.3,
+            fill: true
+          },
+          {
+            label: 'Standard CNN Baseline (%)',
+            data: cr.map(x => +(x.baseline_acc * 100).toFixed(1)),
+            borderColor: '#f59e0b',
+            borderDash: [5, 4],
+            tension: 0.3
+          }
+        ]
+      },
+      options: {
+        scales: {
+          y: { min: 50, max: 100, ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148,163,184,0.12)' } },
+          x: { ticks: { color: '#94a3b8' }, grid: { display: false } }
+        },
+        plugins: { legend: { labels: { color: '#e2e8f0' } } }
+      }
+    });
+  }
+
+  if (data.fgsm_robustness && document.getElementById('fgsmChart')) {
+    const fg = data.fgsm_robustness;
+    new Chart(document.getElementById('fgsmChart'), {
+      type: 'bar',
+      data: {
+        labels: fg.map(x => `Strength ${x.epsilon}`),
+        datasets: [{
+          label: 'Accuracy (%)',
+          data: fg.map(x => +(x.accuracy * 100).toFixed(1)),
+          backgroundColor: ['rgba(16,185,129,0.75)', 'rgba(6,182,212,0.75)', 'rgba(245,158,11,0.75)', 'rgba(239,68,68,0.75)'],
+          borderRadius: 6
+        }]
+      },
+      options: {
+        scales: {
+          y: { min: 50, max: 100, ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148,163,184,0.12)' } },
+          x: { ticks: { color: '#94a3b8' }, grid: { display: false } }
+        },
+        plugins: { legend: { labels: { color: '#e2e8f0' } } }
+      }
+    });
+  }
+});
+</script>
+{% endblock %}

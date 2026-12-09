@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Sign In — {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="container">
+  <div class="auth-wrapper">
+    <div class="card">
+      <div style="text-align:center; margin-bottom:1.5rem;">
+        <img src="{{ url_for('static', filename='img/logo.svg') }}" alt="Project Logo" style="width:54px; height:54px; margin:0 auto 0.75rem; display:block;">
+        <h1 class="page-title" style="font-size:1.5rem;">Sign In to Your Account</h1>
+        <p class="page-subtitle" style="font-size:0.88rem;">Log in to check photos, view your saved history, and download PDF reports</p>
+      </div>
+
+      <form method="POST" action="{{ url_for('login', next=request.args.get('next', '')) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="form-group">
+          <label class="form-label" for="email">Email Address</label>
+          <input class="form-control" type="email" id="email" name="email" placeholder="Enter your email address" required autofocus>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="password">Password</label>
+          <div class="password-field">
+            <input class="form-control" type="password" id="password" name="password" placeholder="Enter your password" required>
+            <button type="button" class="password-toggle-btn" onclick="togglePasswordVisibility('password', this)" aria-label="Show password" title="Show password">
+              <i class="fa-regular fa-eye"></i>
+            </button>
+          </div>
+          <small style="color:var(--text-muted); font-size:0.75rem;">Click the eye icon to see what you typed.</small>
+        </div>
+        <button type="submit" class="btn btn-primary" style="width:100%; margin-top:0.6rem;">
+          <i class="fa-solid fa-right-to-bracket"></i> Sign In
+        </button>
+      </form>
+
+      <div style="margin-top:1.4rem; padding:0.95rem; border-radius:10px; background:rgba(6,182,212,0.08); border:1px solid rgba(6,182,212,0.22); font-size:0.82rem;">
+        <div style="font-weight:700; color:var(--cyan-bright); margin-bottom:0.45rem;">
+          <i class="fa-solid fa-key"></i> Quick Demo Login (Click a Button)
+        </div>
+        <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="fillDemo('admin@fypdetector.edu','Admin@1234')">
+            <i class="fa-solid fa-user-shield"></i> Admin Account
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="fillDemo('user@fypdetector.edu','User@1234')">
+            <i class="fa-solid fa-user"></i> Regular User
+          </button>
+        </div>
+        <div class="mono" style="color:var(--text-muted); font-size:0.75rem; margin-top:0.5rem;">
+          Admin: admin@fypdetector.edu / Admin@1234<br>
+          User: user@fypdetector.edu / User@1234
+        </div>
+      </div>
+
+      <p style="text-align:center; margin:1.25rem 0 0; font-size:0.86rem; color:var(--text-secondary);">
+        New here? <a href="{{ url_for('register') }}">Create a free account</a>
+      </p>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function fillDemo(email, pass) {
+  document.getElementById('email').value = email;
+  document.getElementById('password').value = pass;
+}
+</script>
+{% endblock %}

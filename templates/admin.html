@@ -1,0 +1,224 @@
+{% extends "base.html" %}
+{% block title %}Admin Panel — {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="container tabs-container">
+  <div class="section-header">
+    <div>
+      <h1 class="page-title"><i class="fa-solid fa-user-shield" style="color:#fbbf24;"></i> Admin Panel</h1>
+      <p class="page-subtitle">Manage user accounts, view all uploaded picture checks, review security logs, and inspect active models.</p>
+    </div>
+    <span class="badge badge-warning" style="padding:0.4rem 0.9rem;"><i class="fa-solid fa-shield-check"></i> Admin Access</span>
+  </div>
+
+  <div class="grid grid-4" style="margin-bottom:1.5rem;">
+    <div class="card kpi-card">
+      <div class="kpi-label">Registered Users</div>
+      <div class="kpi-value">{{ stats.total_users }}</div>
+      <div class="kpi-meta">Total accounts</div>
+    </div>
+    <div class="card kpi-card">
+      <div class="kpi-label">All Pictures Checked</div>
+      <div class="kpi-value" style="color:var(--cyan-bright);">{{ stats.total_analyses }}</div>
+      <div class="kpi-meta">Across all users</div>
+    </div>
+    <div class="card kpi-card">
+      <div class="kpi-label">Marked as Fake</div>
+      {% set pct = ((stats.flagged_count / stats.total_analyses) * 100) if stats.total_analyses > 0 else 0 %}
+      <div class="kpi-value" style="color:#f87171;">{{ "%.1f"|format(pct) }}%</div>
+      <div class="kpi-meta">{{ stats.flagged_count }} of {{ stats.total_analyses }} checks</div>
+    </div>
+    <div class="card kpi-card">
+      <div class="kpi-label">Security Log Entries</div>
+      <div class="kpi-value" style="color:#fbbf24;">{{ stats.total_logs }}</div>
+      <div class="kpi-meta">{{ stats.rejected_uploads }} blocked files / rate limits</div>
+    </div>
+  </div>
+
+  <div class="grid grid-asymmetric" style="margin-bottom:1.75rem;">
+    <div class="card">
+      <h2 class="card-title"><i class="fa-solid fa-chart-bar"></i> Daily Picture Checks</h2>
+      <canvas id="adminTrendChart" height="120"></canvas>
+    </div>
+    <div class="card">
+      <h2 class="card-title"><i class="fa-solid fa-chart-pie"></i> Real vs Fake Split</h2>
+      <div style="max-width:240px; margin:0 auto;">
+        <canvas id="adminDistChart"></canvas>
+      </div>
+    </div>
+  </div>
+  <script id="admin-stats-json" type="application/json">{{ stats | tojson }}</script>
+
+  <div class="tab-bar">
+    <button type="button" class="tab-btn active" data-tab="tab-users"><i class="fa-solid fa-users"></i> Users ({{ users|length }})</button>
+    <button type="button" class="tab-btn" data-tab="tab-analyses"><i class="fa-solid fa-list-ul"></i> All Checks ({{ all_analyses|length }})</button>
+    <button type="button" class="tab-btn" data-tab="tab-logs"><i class="fa-solid fa-shield-halved"></i> Security Logs ({{ logs|length }})</button>
+    <button type="button" class="tab-btn" data-tab="tab-models"><i class="fa-solid fa-microchip"></i> Active Models</button>
+  </div>
+
+  <div id="tab-users" class="tab-panel active card">
+    <h2 class="card-title"><i class="fa-solid fa-users-gear"></i> Manage Users &amp; Roles</h2>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Email</th>
+            <th>Role</th>
+            <th>Status</th>
+            <th>Checks</th>
+            <th>Last Login</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for u in users %}
+          <tr>
+            <td><strong>{{ u.full_name }}</strong></td>
+            <td class="mono">{{ u.email }}</td>
+            <td><span class="role-chip {% if u.role == 'admin' %}admin{% endif %}">{{ u.role }}</span></td>
+            <td>
+              {% if u.is_active %}<span class="badge badge-success">Active</span>{% else %}<span class="badge badge-danger">Disabled</span>{% endif %}
+            </td>
+            <td class="mono">{{ u.analysis_count }}</td>
+            <td class="mono" style="font-size:0.78rem; color:var(--text-muted);">{{ (u.last_sign_in_at or 'Never')[:16].replace('T',' ') }}</td>
+            <td style="white-space:nowrap;">
+              {% if u.user_id != current_user.user_id %}
+                {% if u.role == 'admin' %}
+                  <button class="btn btn-secondary btn-sm" onclick="updateUserRole('{{ u.user_id }}','user')">Make User</button>
+                {% else %}
+                  <button class="btn btn-outline btn-sm" onclick="updateUserRole('{{ u.user_id }}','admin')">Make Admin</button>
+                {% endif %}
+                {% if u.is_active %}
+                  <button class="btn btn-danger btn-sm" onclick="toggleUserActive('{{ u.user_id }}', false)">Disable</button>
+                {% else %}
+                  <button class="btn btn-primary btn-sm" onclick="toggleUserActive('{{ u.user_id }}', true)">Enable</button>
+                {% endif %}
+              {% else %}
+                <span class="badge badge-neutral">You</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div id="tab-analyses" class="tab-panel card">
+    <h2 class="card-title"><i class="fa-solid fa-folder-tree"></i> All Uploaded Checks</h2>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Report #</th>
+            <th>User Email</th>
+            <th>File Name</th>
+            <th>Result</th>
+            <th>Confidence</th>
+            <th>Date (UTC)</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for a in all_analyses %}
+          {% set flagged = a.primary_label and ('Likely AI' in a.primary_label or 'Likely Deepfake' in a.primary_label) %}
+          <tr>
+            <td class="mono">{{ a.analysis_id[:8] }}</td>
+            <td>{{ a.user_email }}</td>
+            <td><strong>{{ a.file_name }}</strong></td>
+            <td><span class="badge {% if flagged %}badge-danger{% else %}badge-success{% endif %}">{{ a.primary_label or a.status }}</span></td>
+            <td class="mono">{{ "%.1f"|format((a.max_confidence or 0)*100) }}%</td>
+            <td class="mono" style="font-size:0.78rem;">{{ a.created_at[:16].replace('T',' ') }}</td>
+            <td>
+              <a href="{{ url_for('results_page', analysis_id=a.analysis_id) }}" class="btn btn-outline btn-sm"><i class="fa-solid fa-eye"></i></a>
+              <button class="btn btn-danger btn-sm" onclick="deleteAnalysis('{{ a.analysis_id }}', this.closest('tr'))"><i class="fa-solid fa-trash"></i></button>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div id="tab-logs" class="tab-panel card">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem; margin-bottom:1rem;">
+      <h2 class="card-title" style="margin:0;"><i class="fa-solid fa-scroll"></i> Security Logs</h2>
+      <form method="GET" action="{{ url_for('admin_panel') }}" style="display:flex; gap:0.5rem;">
+        <select class="form-select" name="event_type" style="width:190px; padding:0.42rem 0.75rem;">
+          <option value="all" {% if log_filter == 'all' %}selected{% endif %}>All Events</option>
+          <option value="login" {% if log_filter == 'login' %}selected{% endif %}>Sign In</option>
+          <option value="upload" {% if log_filter == 'upload' %}selected{% endif %}>Accepted Uploads</option>
+          <option value="upload_rejected" {% if log_filter == 'upload_rejected' %}selected{% endif %}>Blocked Files</option>
+          <option value="analysis" {% if log_filter == 'analysis' %}selected{% endif %}>Image Checks</option>
+          <option value="report" {% if log_filter == 'report' %}selected{% endif %}>PDF Downloads</option>
+          <option value="admin" {% if log_filter == 'admin' %}selected{% endif %}>Admin Changes</option>
+          <option value="rate_limit" {% if log_filter == 'rate_limit' %}selected{% endif %}>Rate Limits</option>
+        </select>
+        <button type="submit" class="btn btn-secondary btn-sm">Filter</button>
+      </form>
+    </div>
+
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Time (UTC)</th>
+            <th>Type</th>
+            <th>User</th>
+            <th>IP Address</th>
+            <th>Details</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for log in logs %}
+          <tr>
+            <td class="mono" style="font-size:0.78rem; white-space:nowrap;">{{ log.created_at[:19].replace('T',' ') }}</td>
+            <td>
+              <span class="badge {% if log.event_type in ('upload_rejected','rate_limit') %}badge-danger{% elif log.event_type == 'admin' %}badge-warning{% elif log.event_type == 'login' %}badge-info{% else %}badge-neutral{% endif %}">
+                {{ log.event_type }}
+              </span>
+            </td>
+            <td class="mono" style="font-size:0.8rem;">{{ log.user_email or 'Guest' }}</td>
+            <td class="mono" style="font-size:0.8rem;">{{ log.ip_address }}</td>
+            <td style="color:var(--text-secondary);">{{ log.description }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div id="tab-models" class="tab-panel card">
+    <h2 class="card-title"><i class="fa-solid fa-cubes"></i> Active Detection Models</h2>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Part</th>
+            <th>Model Name</th>
+            <th>Version</th>
+            <th>Description</th>
+            <th>Device</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for m in models_info %}
+          <tr>
+            <td><strong>{{ m.module }}</strong></td>
+            <td class="mono" style="color:var(--cyan-bright);">{{ m.model_name }}</td>
+            <td><span class="badge badge-info">{{ m.version }}</span></td>
+            <td>{{ m.backbone }}</td>
+            <td class="mono">{{ m.device }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/admin.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Video Check (Coming Soon) — {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="container">
+  <div style="max-width:640px; margin:2.5rem auto;">
+    <div class="card" style="text-align:center; padding:2.75rem 2rem; border-color:rgba(245,158,11,0.42);">
+      <div class="modal-lock-icon" style="width:78px; height:78px; font-size:2.1rem; margin-bottom:1.25rem;">
+        <i class="fa-solid fa-lock"></i>
+      </div>
+      <span class="badge badge-warning" style="margin-bottom:0.85rem; padding:0.35rem 0.9rem;">Planned Future Feature</span>
+      <h1 class="page-title" style="font-size:1.8rem; margin-bottom:0.75rem;">Video Deepfake Checking Is Locked For Now</h1>
+      <p style="color:var(--text-secondary); font-size:0.98rem; line-height:1.7; max-width:520px; margin:0 auto 1.6rem;">
+        Our project team has planned <strong>Video Deepfake Checking</strong> as a future upgrade. Right now, this part of the website is locked while we focus on giving you accurate, easy-to-understand <strong>Image &amp; Face Deepfake Checking</strong> with red-marked changed regions and downloadable PDF reports.
+      </p>
+
+      <div style="text-align:left; background:rgba(30,41,59,0.5); border:1px solid var(--border-subtle); border-radius:12px; padding:1.1rem 1.25rem; margin-bottom:1.75rem; font-size:0.88rem; color:var(--text-secondary);">
+        <strong style="color:#fff; display:block; margin-bottom:0.45rem;">What we plan to add in the future video update:</strong>
+        <ul style="margin:0; padding-left:1.2rem;">
+          <li>Automatic frame extraction from uploaded MP4/AVI video clips</li>
+          <li>Face deepfake scoring across each second of the video</li>
+          <li>Red-marked snapshots showing the exact timestamps where a face looks fake</li>
+        </ul>
+      </div>
+
+      <div style="display:flex; gap:0.85rem; justify-content:center; flex-wrap:wrap;">
+        <a href="{{ url_for('analyze_image_page') }}" class="btn btn-primary btn-lg">
+          <i class="fa-solid fa-image"></i> Check an Image Now
+        </a>
+        <a href="{{ url_for('dashboard') }}" class="btn btn-secondary btn-lg">
+          <i class="fa-solid fa-arrow-left"></i> Back to Dashboard
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

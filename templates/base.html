@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>{% block title %}{{ app_name }}{% endblock %}</title>
+  <!-- Project Logo Favicon (shown in browser tab & link previews) -->
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/logo.svg') }}">
+  <link rel="icon" type="image/png" sizes="64x64" href="{{ url_for('static', filename='img/favicon.png') }}">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/logo.png') }}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+  {% block head_extra %}{% endblock %}
+</head>
+<body>
+  <header class="navbar">
+    <div class="nav-inner">
+      <a href="{{ url_for('index') }}" class="brand">
+        <img src="{{ url_for('static', filename='img/logo.svg') }}" alt="Project Logo" class="brand-logo-img">
+        <span>
+          {{ app_short_name }}
+          <span class="brand-sub">Image &amp; Face Checker</span>
+        </span>
+      </a>
+
+      <nav class="nav-links">
+        <a href="{{ url_for('index') }}" class="nav-link {% if request.endpoint == 'index' %}active{% endif %}">
+          <i class="fa-solid fa-house"></i> Home
+        </a>
+        <a href="{{ url_for('about') }}" class="nav-link {% if request.endpoint == 'about' %}active{% endif %}">
+          <i class="fa-solid fa-circle-question"></i> How It Works
+        </a>
+        {% if current_user %}
+          <a href="{{ url_for('dashboard') }}" class="nav-link {% if request.endpoint == 'dashboard' %}active{% endif %}">
+            <i class="fa-solid fa-table-columns"></i> Dashboard
+          </a>
+          <a href="{{ url_for('analyze_image_page') }}" class="nav-link {% if request.endpoint == 'analyze_image_page' %}active{% endif %}">
+            <i class="fa-solid fa-image"></i> Check Image
+          </a>
+          <a href="{{ url_for('analyze_video_page') }}"
+             class="nav-link nav-link-locked {% if request.endpoint == 'analyze_video_page' %}active{% endif %}"
+             onclick="openVideoLockedModal(event)"
+             title="Locked for future update">
+            <i class="fa-solid fa-lock"></i> Check Video
+          </a>
+          <a href="{{ url_for('history_page') }}" class="nav-link {% if request.endpoint == 'history_page' %}active{% endif %}">
+            <i class="fa-solid fa-clock-rotate-left"></i> Past Checks
+          </a>
+          {% if current_user.role == 'admin' %}
+            <a href="{{ url_for('admin_panel') }}" class="nav-link {% if request.endpoint == 'admin_panel' %}active{% endif %}">
+              <i class="fa-solid fa-user-shield"></i> Admin Panel
+            </a>
+          {% endif %}
+        {% else %}
+          <a href="#" class="nav-link nav-link-locked" onclick="openVideoLockedModal(event)" title="Locked for future update">
+            <i class="fa-solid fa-lock"></i> Check Video
+          </a>
+        {% endif %}
+      </nav>
+
+      <div class="nav-actions">
+        {% if current_user %}
+          <span class="user-pill">
+            <i class="fa-regular fa-circle-user"></i>
+            <span>{{ current_user.full_name.split(' ')[0] }}</span>
+            <span class="role-chip {% if current_user.role == 'admin' %}admin{% endif %}">{{ current_user.role }}</span>
+          </span>
+          <form method="POST" action="{{ url_for('logout') }}" style="margin:0;">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-secondary btn-sm">
+              <i class="fa-solid fa-right-from-bracket"></i> Log Out
+            </button>
+          </form>
+        {% else %}
+          <a href="{{ url_for('login') }}" class="btn btn-secondary btn-sm">Sign In</a>
+          <a href="{{ url_for('register') }}" class="btn btn-primary btn-sm">Create Account</a>
+        {% endif %}
+      </div>
+    </div>
+  </header>
+
+  <main>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="container" style="padding-bottom:0; padding-top:1.25rem;">
+          {% for category, message in messages %}
+            <div class="alert alert-{{ category }}">
+              <i class="fa-solid {% if category == 'success' %}fa-circle-check{% elif category == 'danger' %}fa-triangle-exclamation{% elif category == 'warning' %}fa-circle-exclamation{% else %}fa-circle-info{% endif %}"></i>
+              <div>{{ message }}</div>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div>
+        <strong>{{ app_name }}</strong>
+        <span style="margin-left:0.6rem;" class="badge badge-neutral"><i class="fa-solid fa-database"></i> {{ storage_mode }}</span>
+      </div>
+      <div style="display:flex; align-items:center; gap:1rem; flex-wrap:wrap;">
+        <a href="{{ url_for('download_website_guide') }}"><i class="fa-solid fa-book"></i> Download Full Website Guide (PDF)</a>
+        <span>Note: Results show estimated probability, not legal proof.</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Locked Video Feature Popup Modal -->
+  <div id="video-locked-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="video-modal-title">
+    <div class="modal-card">
+      <button type="button" class="modal-close" onclick="closeVideoLockedModal()" aria-label="Close popup">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+      <div class="modal-lock-icon">
+        <i class="fa-solid fa-lock"></i>
+      </div>
+      <span class="badge badge-warning" style="margin-bottom:0.75rem;">Planned Future Update</span>
+      <h2 id="video-modal-title" style="margin:0 0 0.65rem; font-size:1.45rem; color:#fff;">
+        Video Checking Is Coming Soon
+      </h2>
+      <p style="color:var(--text-secondary); font-size:0.93rem; margin:0 0 1.25rem; line-height:1.65;">
+        This section is locked for now because our team plans to build and release <strong>Video Deepfake Checking</strong> in our next future update. Right now, you can upload and check any photo for fake faces or computer-made images with full red-marked results and a PDF report.
+      </p>
+      <div style="display:flex; gap:0.75rem; justify-content:center; flex-wrap:wrap;">
+        <a href="{{ url_for('analyze_image_page') if current_user else url_for('login') }}" class="btn btn-primary">
+          <i class="fa-solid fa-image"></i> Check an Image Instead
+        </a>
+        <button type="button" class="btn btn-secondary" onclick="closeVideoLockedModal()">
+          Got It, Close
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-container"></div>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

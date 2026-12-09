@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}429 Rate Limit — {{ app_name }}{% endblock %}
+{% block content %}
+<div class="container" style="text-align:center; padding:5rem 1.5rem;">
+  <h1 style="font-size:4rem; margin:0; color:#fbbf24;">429</h1>
+  <h2>Rate Limit Exceeded</h2>
+  <p style="color:var(--text-secondary);">Too many requests detected. Rate limiting protects the detection API against automated probing.</p>
+  <a href="{{ url_for('index') }}" class="btn btn-secondary">Back to Home</a>
+</div>
+{% endblock %}

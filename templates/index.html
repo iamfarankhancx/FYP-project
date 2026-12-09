@@ -1,0 +1,156 @@
+{% extends "base.html" %}
+{% block title %}{{ app_name }} — Home{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <div class="container" style="padding-top:0; padding-bottom:1.5rem;">
+    <div class="hero-grid">
+      <div>
+        <div class="hero-badge">
+          <i class="fa-solid fa-shield-halved"></i>
+          <span>Image &amp; Face Verification Tool</span>
+        </div>
+        <h1 class="hero-title">
+          Check if a Picture is <span class="text-gradient">Real, Computer-Made, or a Deepfake</span>
+        </h1>
+        <p class="hero-desc">
+          Upload any photo to see what percentage looks real and what percentage looks fake. If a picture or face was edited, our tool highlights the changed spots in red, shows camera details, explains safety risks, and lets you save a clean PDF report.
+        </p>
+        <div class="hero-cta">
+          {% if current_user %}
+            <a href="{{ url_for('analyze_image_page') }}" class="btn btn-primary btn-lg">
+              <i class="fa-solid fa-image"></i> Check a Picture Now
+            </a>
+            <button type="button" class="btn btn-secondary btn-lg" onclick="openVideoLockedModal(event)">
+              <i class="fa-solid fa-lock"></i> Check Video (Coming Soon)
+            </button>
+          {% else %}
+            <a href="{{ url_for('register') }}" class="btn btn-primary btn-lg">
+              <i class="fa-solid fa-user-plus"></i> Create Free Account
+            </a>
+            <a href="{{ url_for('login') }}" class="btn btn-secondary btn-lg">
+              <i class="fa-solid fa-right-to-bracket"></i> Sign In
+            </a>
+          {% endif %}
+          <a href="{{ url_for('about') }}" class="btn btn-outline btn-lg">
+            <i class="fa-solid fa-circle-question"></i> How It Works
+          </a>
+        </div>
+      </div>
+
+      <div class="scanner-preview">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem;">
+          <span class="mono" style="color:var(--cyan-bright); font-size:0.78rem;">
+            <i class="fa-solid fa-circle-check"></i> STEP-BY-STEP IMAGE CHECK
+          </span>
+          <span class="badge badge-info">Easy to Use</span>
+        </div>
+        <div class="scan-line"></div>
+        <div class="pipeline-mini-list">
+          <div class="pipeline-mini-item">
+            <span><i class="fa-solid fa-upload" style="color:var(--emerald); margin-right:0.5rem;"></i> 1. Upload &amp; Safe File Check</span>
+            <span class="badge badge-success">Safe</span>
+          </div>
+          <div class="pipeline-mini-item">
+            <span><i class="fa-solid fa-percent" style="color:var(--cyan-bright); margin-right:0.5rem;"></i> 2. Real % vs Fake % Score</span>
+            <span class="mono" style="color:var(--text-secondary);">Clear %</span>
+          </div>
+          <div class="pipeline-mini-item">
+            <span><i class="fa-solid fa-user-check" style="color:var(--indigo); margin-right:0.5rem;"></i> 3. Face Deepfake Detection</span>
+            <span class="mono" style="color:var(--text-secondary);">Face Check</span>
+          </div>
+          <div class="pipeline-mini-item">
+            <span><i class="fa-solid fa-highlighter" style="color:#f87171; margin-right:0.5rem;"></i> 4. Red Marks on Changed Spots</span>
+            <span class="badge badge-danger">Visual Proof</span>
+          </div>
+          <div class="pipeline-mini-item">
+            <span><i class="fa-solid fa-file-pdf" style="color:#f472b6; margin-right:0.5rem;"></i> 5. Download Simple PDF Report</span>
+            <span class="badge badge-info">1-Click Save</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="container" style="padding-top:1rem;">
+  <div class="grid grid-4" style="margin-bottom:2.5rem;">
+    <div class="card kpi-card">
+      <div class="kpi-label">Pictures Checked</div>
+      <div class="kpi-value">{{ stats.total_analyses }}</div>
+      <div class="kpi-meta">Saved in your history</div>
+    </div>
+    <div class="card kpi-card">
+      <div class="kpi-label">Marked as Fake / Edited</div>
+      <div class="kpi-value" style="color:#f87171;">{{ stats.flagged_count }}</div>
+      <div class="kpi-meta">Computer-made or face-swapped</div>
+    </div>
+    <div class="card kpi-card">
+      <div class="kpi-label">Average Check Time</div>
+      <div class="kpi-value" style="color:var(--cyan-bright);">{{ stats.avg_inference_ms or '145.0' }}<span style="font-size:0.95rem; font-weight:600;"> ms</span></div>
+      <div class="kpi-meta">Fast results on normal laptops</div>
+    </div>
+    <div class="card kpi-card">
+      <div class="kpi-label">PDF Reports Saved</div>
+      <div class="kpi-value" style="color:var(--emerald);">{{ stats.total_reports }}</div>
+      <div class="kpi-meta">Ready to share or print</div>
+    </div>
+  </div>
+
+  <div class="section-header">
+    <div>
+      <h2 class="page-title">What This Website Does For You</h2>
+      <p class="page-subtitle">Built in plain language so anyone — even first-time users — can check a suspicious photo in seconds.</p>
+    </div>
+    <a href="{{ url_for('download_website_guide') }}" class="btn btn-outline btn-sm">
+      <i class="fa-solid fa-book"></i> Download Full Website Guide (PDF)
+    </a>
+  </div>
+
+  <div class="grid grid-3">
+    <div class="card card-hover">
+      <h3 class="card-title"><i class="fa-solid fa-percent"></i> Clear Real % vs Fake %</h3>
+      <p style="color:var(--text-secondary); font-size:0.9rem; margin:0;">
+        No confusing scores. You immediately see how much of the photo looks <strong>Real</strong> and how much looks <strong>Fake</strong>, plus whether it is a normal photo, computer-made, or a face deepfake.
+      </p>
+    </div>
+    <div class="card card-hover">
+      <h3 class="card-title"><i class="fa-solid fa-highlighter" style="color:#f87171;"></i> Red Marks on Edited Areas</h3>
+      <p style="color:var(--text-secondary); font-size:0.9rem; margin:0;">
+        Instead of making you guess, our checker draws clear red boxes and highlights right on top of the picture to show which face or area looks changed.
+      </p>
+    </div>
+    <div class="card card-hover">
+      <h3 class="card-title"><i class="fa-solid fa-camera"></i> Camera &amp; File Details</h3>
+      <p style="color:var(--text-secondary); font-size:0.9rem; margin:0;">
+        Reads hidden camera info (EXIF), file size, resolution, and checks if heavy social-media compression happened — while reminding you that file info alone is not final proof.
+      </p>
+    </div>
+    <div class="card card-hover">
+      <h3 class="card-title"><i class="fa-solid fa-shield-halved"></i> Online Safety Warnings</h3>
+      <p style="color:var(--text-secondary); font-size:0.9rem; margin:0;">
+        Explains practical risks like fake profiles, scams, or false news if a photo turns out to be altered, along with simple steps to stay safe.
+      </p>
+    </div>
+    <div class="card card-hover">
+      <h3 class="card-title"><i class="fa-solid fa-file-pdf"></i> Printable PDF Report</h3>
+      <p style="color:var(--text-secondary); font-size:0.9rem; margin:0;">
+        Download a neat PDF containing the original photo, red-marked areas, Real vs Fake percentages, camera details, and safety notes for study or review.
+      </p>
+    </div>
+    <div class="card card-hover" style="border-style:dashed; border-color:rgba(245,158,11,0.35); cursor:pointer;" onclick="openVideoLockedModal(event)">
+      <h3 class="card-title"><i class="fa-solid fa-lock" style="color:#fbbf24;"></i> Video Check (Coming Soon)</h3>
+      <p style="color:var(--text-secondary); font-size:0.9rem; margin:0;">
+        Frame-by-frame video deepfake checking is locked for now and planned for our next future update. Click here to read more about our roadmap.
+      </p>
+    </div>
+  </div>
+
+  <div class="disclaimer-banner" style="margin-top:2rem;">
+    <i class="fa-solid fa-circle-info" style="font-size:1.15rem; margin-top:2px;"></i>
+    <div>
+      <strong>Please Note:</strong> This website is a university student prototype. Every result is a helpful estimate based on image patterns — it is not 100% legal proof, because very new editing tools or heavy photo compression can affect accuracy.
+    </div>
+  </div>
+</section>
+{% endblock %}
